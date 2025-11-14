@@ -1,0 +1,519 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Cotton Yield Predictor — Light UI</title>
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+
+<!-- Leaflet -->
+<link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css" />
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+
+<!-- Chart.js -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<!-- FileSaver (CSV) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/FileSaver.js/2.0.5/FileSaver.min.js"></script>
+
+<!-- jsPDF (PDF) -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+<style>
+  :root {
+    --accent: #0b74de;
+    --muted: #666;
+    --card-bg: #fff;
+    --page-bg: #f6f8fb;
+  }
+  body {
+    margin: 16px;
+    font-family: Inter, Arial, sans-serif;
+    background: var(--page-bg);
+    color: #222;
+  }
+
+  header { display:flex; align-items:center; gap:12px; margin-bottom:12px; }
+  h1 { margin:0; font-size:22px; }
+  p.lead { margin:4px 0 16px 0; color:var(--muted); }
+
+  .layout { display:grid; grid-template-columns: 1.4fr 1fr; gap:18px; align-items:start; }
+
+  .card {
+    background: var(--card-bg);
+    border-radius: 10px;
+    padding: 14px;
+    box-shadow: 0 6px 18px rgba(18, 24, 34, 0.06);
+  }
+
+  textarea { width:100%; min-height:120px; font-family: monospace; font-size:13px; padding:8px; border-radius:6px; border:1px solid #dcdfe6; }
+  button { padding:9px 14px; border-radius:7px; border:0; cursor:pointer; }
+  .btn { margin-right:8px; }
+  .btn-primary { background:var(--accent); color:#fff; }
+  .btn-muted { background:#6c757d; color:#fff; }
+  .btn-success { background:#18a05a; color:#fff; }
+  label { font-weight:600; display:block; margin-bottom:6px; }
+
+  #map { height:520px; width:100%; border-radius:8px; border:1px solid #e6e9ef; }
+  #statusBox { min-height:140px; max-height:200px; overflow:auto; white-space:pre-wrap; background:#fbfdff; padding:10px; border-radius:6px; border:1px solid #eef3fb; color:#0b3b5a; }
+  #weather_summary { min-height:80px; color:#122; }
+  #history { min-height:120px; }
+
+  .row { display:flex; gap:8px; align-items:center; margin-top:10px; }
+  .small { font-size:13px; color:var(--muted); }
+
+  .grid-2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  .muted-box { background:#f7f9fc; padding:10px; border-radius:6px; border:1px solid #e9f0fb; }
+
+</style>
+</head>
+<body>
+
+<header>
+  <div style="font-size:28px">🌿</div>
+  <div>
+    <h1>Cotton Yield Predictor</h1>
+    <p class="lead">Draw/paste polygon(s), fetch NDVI & weather, predict yield, download CSV/PDF, and keep history.</p>
+  </div>
+</header>
+
+<div class="layout">
+  <!-- LEFT: map + input -->
+  <div>
+
+    <div class="card">
+      <h3>Coordinates or WKT POLYGON (one polygon per line OR WKT POLYGON)</h3>
+      <textarea id="coordBox" placeholder="POLYGON ((lon lat, lon lat, ...)) OR lines with 'lon lat' per line"></textarea>
+
+      <div class="row" style="margin-top:10px;">
+        <button class="btn btn-primary" onclick="plotFromText()">Plot coordinates</button>
+        <button class="btn btn-muted" onclick="clearMap()">Clear</button>
+        <button class="btn btn-success" onclick="exportCSV()" id="csvBtn" title="Export NDVI CSV" style="margin-left:auto;">Download NDVI CSV</button>
+      </div>
+
+      <p id="area" class="small" style="margin-top:8px; color:#0b7a4a;">Area: —</p>
+
+      <div id="map" style="margin-top:10px;"></div>
+    </div>
+
+    <div class="card" style="margin-top:14px;">
+      <h3>NDVI Trend (season)</h3>
+      <canvas id="ndviChart" width="800" height="220"></canvas>
+    </div>
+
+  </div>
+
+  <!-- RIGHT: controls + status -->
+  <div>
+
+    <div class="card">
+      <label>Sowing date</label>
+      <input type="date" id="sowing" style="width:100%; padding:8px; border-radius:6px; border:1px solid #e1e6ee;">
+
+      <label style="margin-top:10px;">Harvest date</label>
+      <input type="date" id="harvest" style="width:100%; padding:8px; border-radius:6px; border:1px solid #e1e6ee;">
+
+      <label style="margin-top:10px;">Crop year</label>
+      <input type="number" id="year" value="2025" style="width:100%; padding:8px; border-radius:6px; border:1px solid #e1e6ee;">
+
+      <div class="row" style="margin-top:14px;">
+        <button class="btn btn-primary" onclick="startPrediction()">Predict Yield</button>
+        <button class="btn btn-muted" onclick="downloadPDF()" id="pdfBtn">Download PDF</button>
+      </div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h3>Status</h3>
+      <div id="statusBox">Idle</div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h3>Weather summary</h3>
+      <div id="weather_summary" class="muted-box">No summary yet.</div>
+    </div>
+
+    <div class="card" style="margin-top:12px;">
+      <h3>History</h3>
+      <div id="history" class="muted-box">No history yet.</div>
+      <div style="margin-top:8px;"><button class="btn btn-muted" onclick="loadHistory()">Refresh</button></div>
+    </div>
+
+  </div>
+</div>
+
+<!-- Leaflet + draw -->
+<script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+
+<script>
+/* ========= map + drawing ========= */
+let map = L.map('map').setView([30.95, 71.25], 12);
+let drawnItems = new L.FeatureGroup();
+let ndviChart = null;
+let activeTask = null;
+let lastVegTs = null;    // will store latest veg timeseries for CSV/PDF
+let lastWeather = null;
+let lastResult = null;
+
+L.tileLayer('https://mt1.google.com/vt/lyrs=s&x={x}&y={y}&z={z}', { maxZoom: 20 }).addTo(map);
+map.addLayer(drawnItems);
+
+let drawControl = new L.Control.Draw({
+  edit: { featureGroup: drawnItems },
+  draw: { polygon: true, polyline: false, rectangle: false, circle: false, marker: false }
+});
+map.addControl(drawControl);
+
+map.on('draw:created', e => {
+  // allow multiple polygons
+  drawnItems.addLayer(e.layer);
+  autoFit();
+  updateAreaText();
+});
+map.on('draw:edited', e => { autoFit(); updateAreaText(); });
+map.on('draw:deleted', e => { autoFit(); updateAreaText(); });
+
+function autoFit(){
+  if (drawnItems.getLayers().length === 0) return;
+  map.fitBounds(drawnItems.getBounds(), { padding: [30,30]});
+}
+
+function updateAreaText(){
+  // compute total area across polygons
+  let total=0;
+  drawnItems.eachLayer(l => {
+    try {
+      let latlngs = l.getLatLngs()[0];
+      total += L.GeometryUtil.geodesicArea(latlngs);
+    } catch(e){}
+  });
+  if(total>0){
+    document.getElementById('area').innerText = `Area: ${Math.round(total)} m² (${(total/4046.86).toFixed(3)} acres)`;
+  } else {
+    document.getElementById('area').innerText = `Area: —`;
+  }
+}
+
+function clearMap(){
+  drawnItems.clearLayers();
+  lastVegTs=null; lastWeather=null; lastResult=null;
+  document.getElementById('area').innerText = 'Area: —';
+  if(ndviChart){ ndviChart.destroy(); ndviChart=null;}
+  document.getElementById('statusBox').innerText = 'Idle';
+  document.getElementById('weather_summary').innerHTML = 'No summary yet.';
+}
+
+/* ======= parse & plot from text (WKT or lon lat lines) ======= */
+function plotFromText(){
+  const txt = document.getElementById('coordBox').value.trim();
+  if(!txt) { alert('Paste coordinates first'); return; }
+
+  // support either a single WKT POLYGON((lon lat,...)) OR multiple lines lon lat
+  if(txt.toUpperCase().startsWith('POLYGON')){
+    // allow with/without spaces
+    let inner = txt.replace(/POLYGON\s*\(\(/i, '').replace(/\)\)$/, '');
+    const parts = inner.split(',').map(s=>s.trim()).filter(Boolean);
+    const latlngs = parts.map(p=>{
+      const [lon, lat] = p.split(/\s+/).map(Number);
+      return [lat, lon];
+    });
+    // draw single polygon
+    const poly = L.polygon(latlngs);
+    drawnItems.addLayer(poly);
+    autoFit(); updateAreaText();
+    return;
+  }
+
+  // otherwise try parse lines, possibly multiple polygons separated by blank lines
+  const lines = txt.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+  // if lines look like multiple polygons (groups separated by blank line) we already filtered — treat as single polygon
+  const latlngs = lines.map(line => {
+    const parts = line.split(/[ ,]+/).map(Number).filter(n=>!isNaN(n));
+    // - if there are two numbers, expect lon lat
+    if(parts.length>=2) return [parts[1], parts[0]];
+    return null;
+  }).filter(Boolean);
+  if(latlngs.length>0){
+    const poly = L.polygon(latlngs);
+    drawnItems.addLayer(poly);
+    autoFit(); updateAreaText();
+    return;
+  }
+
+  alert('Unable to parse coordinates. Use WKT POLYGON((lon lat, ...)) or lines "lon lat" per line.');
+}
+
+/* ======= helper: get combined GeoJSON geometry (MultiPolygon if multiple) ======= */
+function getCombinedGeometry(){
+  const layers = drawnItems.getLayers();
+  if(layers.length===0) return null;
+
+  // build array of polygons coordinates in lon/lat order per GeoJSON (MultiPolygon)
+  const polygons = layers.map(l => {
+    const latlngs = l.getLatLngs()[0];
+    const ring = latlngs.map(ll => [ll.lng, ll.lat]);
+    // ensure closed ring
+    if(ring.length>0){
+      const first = ring[0], last = ring[ring.length-1];
+      if(first[0] !== last[0] || first[1] !== last[1]) ring.push([first[0], first[1]]);
+    }
+    return ring;
+  });
+
+  if(polygons.length===1) {
+    return { type: 'Polygon', coordinates: [polygons[0]] };
+  } else {
+    // wrap as MultiPolygon where each polygon is single ring (no holes)
+    return { type: 'MultiPolygon', coordinates: polygons.map(r=>[r]) };
+  }
+}
+
+/* ======= prediction flow ======= */
+async function startPrediction(){
+  if(drawnItems.getLayers().length === 0) return alert('Draw or paste polygon(s) first!');
+
+  // validation: require at least 100 m2 area
+  let totalArea=0;
+  drawnItems.eachLayer(l => {
+    try { totalArea += L.GeometryUtil.geodesicArea(l.getLatLngs()[0]); } catch(e){}
+  });
+  if(totalArea < 100){ return alert('Selected polygon area is too small (need >100 m²).'); }
+
+  const geo = getCombinedGeometry();
+  const year = parseInt(document.getElementById('year').value) || new Date().getFullYear();
+  const sow = document.getElementById('sowing').value || null;
+  const har = document.getElementById('harvest').value || null;
+
+  const body = { polygon: geo, year: year, sowing_date: sow, harvest_date: har };
+
+  document.getElementById('statusBox').innerText = 'Starting prediction...';
+  try{
+    const res = await fetch('http://127.0.0.1:8000/api/predict', {
+      method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)
+    });
+    const d = await res.json();
+    if(d.task_id){
+      activeTask = d.task_id;
+      pollStatus();
+    } else {
+      document.getElementById('statusBox').innerText = 'Failed to start task: '+ JSON.stringify(d);
+    }
+  } catch(err){
+    document.getElementById('statusBox').innerText = 'Error calling backend: '+err;
+  }
+}
+
+/* ======= poll backend for updates ======= */
+async function pollStatus(){
+  if(!activeTask) return;
+  try{
+    const r = await fetch(`http://127.0.0.1:8000/api/predict/${activeTask}`);
+    const data = await r.json();
+    // update logs
+    document.getElementById('statusBox').innerText = (data.logs || []).join('\n');
+
+    // partial/complete results
+    // Prior versions used partial, some pipelines return result directly. handle both:
+    const resObj = data.result || data;
+    if(resObj){
+      // NDVI time series could be under result.veg_ts or resObj.veg_ts
+      const veg_ts = resObj.veg_ts || resObj.veg_timeseries || resObj.veg_ts_preview || resObj.veg;
+      if(veg_ts && veg_ts.dates && veg_ts.values){
+        lastVegTs = veg_ts;
+        renderNDVI(veg_ts);
+      }
+
+      const weather = resObj.weather_features || resObj.weather || resObj.weather_summary;
+      if(weather){
+        lastWeather = weather;
+        renderWeatherSummary(weather);
+      }
+
+      if(data.status === 'completed' || data.status === 'done'){
+        lastResult = resObj;
+        document.getElementById('statusBox').innerText += `\n\n✅ Completed — Yield: ${ (resObj.yield_prediction||resObj.yield||0).toFixed ? (resObj.yield_prediction||resObj.yield).toFixed(2) : (resObj.yield_prediction||resObj.yield) }`;
+        activeTask = null;
+        loadHistory();
+        return;
+      }
+
+      if(data.status === 'failed'){
+        document.getElementById('statusBox').innerText += '\n\n❌ FAILED';
+        activeTask = null;
+        return;
+      }
+    }
+
+  } catch(err){
+    document.getElementById('statusBox').innerText = 'Polling error: '+err;
+    activeTask = null;
+    return;
+  }
+
+  setTimeout(pollStatus, 1500);
+}
+
+/* ======= NDVI chart ======= */
+function renderNDVI(ndvi){
+  if(!ndvi || !ndvi.dates) return;
+  const ctx = document.getElementById('ndviChart').getContext('2d');
+  if(ndviChart) ndviChart.destroy();
+
+  // sanitize values: replace null/undefined with NaN for chart
+  const values = ndvi.values.map(v => (v === null || v === undefined) ? NaN : Number(v));
+
+  ndviChart = new Chart(ctx, {
+    type: 'line',
+    data: {
+      labels: ndvi.dates,
+      datasets: [{
+        label: 'NDVI',
+        data: values,
+        borderColor: '#1f9d55',
+        backgroundColor: 'rgba(31,157,85,0.08)',
+        pointRadius: 2,
+        tension: 0.18,
+        spanGaps: true
+      }]
+    },
+    options: {
+      responsive:true,
+      scales:{
+        x:{ display:true, title:{display:true, text:'Date'} },
+        y:{ display:true, title:{display:true, text:'NDVI'}, suggestedMin:0, suggestedMax:1 }
+      },
+      plugins:{
+        legend:{ display:false }
+      }
+    }
+  });
+}
+
+/* ======= export NDVI timeseries to CSV ======= */
+function exportCSV(){
+  if(!lastVegTs || !lastVegTs.dates) { alert('No NDVI timeseries available to export'); return; }
+  const rows = [['date','ndvi']];
+  for(let i=0;i<lastVegTs.dates.length;i++){
+    const d = lastVegTs.dates[i];
+    const v = lastVegTs.values[i];
+    rows.push([d, v===null||v===undefined ? '' : v]);
+  }
+  const csv = rows.map(r => r.map(c=>String(c)).join(',')).join('\r\n');
+  const blob = new Blob([csv], {type:'text/csv;charset=utf-8;'});
+  saveAs(blob, 'ndvi_timeseries.csv');
+}
+
+/* ======= create farmer-friendly weather summary ======= */
+function farmerWeatherText(w){
+  // Example fields: precip_sum_mm, tmean_mean_c, tmax_mean_c, tmin_mean_c, wind_speed_mean_m_s, gdd_sum_cdeg, cloud_index_mean
+  if(!w) return 'No weather data.';
+  const avgTemp = (w.tmean_mean_c !== undefined) ? `${w.tmean_mean_c.toFixed(1)} °C` : 'N/A';
+  const rain = (w.precip_sum_mm!==undefined) ? `${w.precip_sum_mm} mm` : 'N/A';
+  const wind = (w.wind_speed_mean_m_s!==undefined) ? `${w.wind_speed_mean_m_s.toFixed(1)} m/s` : 'N/A';
+  const gdd = (w.gdd_sum_cdeg!==undefined) ? `${Math.round(w.gdd_sum_cdeg)} °C-days` : 'N/A';
+
+  // simple sentences
+  let lines = [];
+  lines.push(`Average temperature during season: ${avgTemp}.`);
+  lines.push(`Total rainfall: ${rain}.`);
+  lines.push(`Average wind speed: ${wind}.`);
+  lines.push(`Accumulated GDD (heat units): ${gdd}.`);
+
+  // add simple advice
+  if(w.precip_sum_mm !== undefined){
+    if(w.precip_sum_mm < 100) lines.push('Low rainfall — irrigation likely needed.');
+    else if(w.precip_sum_mm < 300) lines.push('Moderate rainfall — monitor soil moisture.');
+    else lines.push('High rainfall — watch for waterlogging or disease.');
+  }
+
+  return lines.join(' ');
+}
+
+function renderWeatherSummary(w){
+  lastWeather = w;
+  // show both structured and farmer textual
+  const farmerText = farmerWeatherText(w);
+  const html = `
+    <div><strong>Avg temp:</strong> ${w.tmean_mean_c !== undefined ? w.tmean_mean_c.toFixed(1)+' °C' : '—'}</div>
+    <div><strong>Rainfall:</strong> ${w.precip_sum_mm !== undefined ? w.precip_sum_mm+' mm' : '—'}</div>
+    <div style="margin-top:8px;"><em>${farmerText}</em></div>
+  `;
+  document.getElementById('weather_summary').innerHTML = html;
+}
+
+/* ======= History loader (reads backend /api/history that returns array of saved rows) ======= */
+async function loadHistory(){
+  try{
+    const r = await fetch('http://127.0.0.1:8000/api/history');
+    const data = await r.json();
+    if(!Array.isArray(data)) {
+      // if backend returns path or Excel path string, show simple link
+      if(typeof data === 'string'){
+        document.getElementById('history').innerHTML = `<div>History saved in: ${data}</div>`;
+        return;
+      }
+      document.getElementById('history').innerText = 'No history yet.';
+      return;
+    }
+    // show recent 5
+    const html = data.slice(-10).reverse().map(row=>{
+      const y = row.yield_prediction ? (parseFloat(row.yield_prediction).toFixed(2)) : '—';
+      return `<div style="padding:8px;border-radius:6px;margin-bottom:6px;background:#fff;border:1px solid #eef3fb;">
+        <b>${row.timestamp || row.time || ''}</b><div style="font-size:13px;color:${'#555'}">Yield: ${y}</div>
+      </div>`;
+    }).join('');
+    document.getElementById('history').innerHTML = html || 'No history yet.';
+  } catch(err){
+    document.getElementById('history').innerText = 'History load error: '+err;
+  }
+}
+
+/* ======= PDF generator (client-side) ======= */
+async function downloadPDF(){
+  if(!lastResult && !lastVegTs && !lastWeather) return alert('Run a prediction first to make a PDF report.');
+
+  // build a small PDF with text + NDVI chart snapshot
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({unit:'pt', format:'a4'});
+
+  // Title
+  doc.setFontSize(16);
+  doc.text('Cotton Yield Report', 40, 50);
+
+  // Summary
+  doc.setFontSize(11);
+  const now = new Date().toLocaleString();
+  doc.text(`Date: ${now}`, 40, 72);
+  if(lastResult && lastResult.yield_prediction !== undefined){
+    doc.text(`Predicted yield: ${Number(lastResult.yield_prediction).toFixed(2)} (units)`, 40, 92);
+  }
+
+  // weather
+  let y = 120;
+  if(lastWeather){
+    doc.setFontSize(12); doc.text('Weather summary', 40, y); y+=16;
+    doc.setFontSize(10);
+    const farmer = farmerWeatherText(lastWeather);
+    // wrap text
+    const split = doc.splitTextToSize(farmer, 500);
+    doc.text(split, 40, y); y += split.length*12 + 8;
+  }
+
+  // NDVI chart snapshot (if available)
+  if(ndviChart){
+    const img = ndviChart.toBase64Image();
+    // scale to fit
+    doc.addImage(img, 'PNG', 40, y, 520, 200);
+    y += 210;
+  }
+
+  // Save
+  doc.save('cotton_yield_report.pdf');
+}
+
+/* ===== init ===== */
+loadHistory();
+
+</script>
+
+</body>
+</html>

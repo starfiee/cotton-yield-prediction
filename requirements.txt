@@ -1,0 +1,14 @@
+fastapi
+uvicorn[standard]
+requests
+pandas
+geopandas
+shapely
+numpy
+pyproj
+xgboost
+scikit-learn
+joblib
+earthengine-api        # for Sentinel service
+tqdm
+python-multipart       # optional for file uploads

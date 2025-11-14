@@ -1,0 +1,58 @@
+feature_name,type,description,unit,group
+year,int64,Harvest year of cotton crop,year,metadata
+centroid_lat,float64,Latitude/Longitude of field centroid,degrees,spatial
+centroid_lon,float64,Latitude/Longitude of field centroid,degrees,spatial
+area_acres,float64,Area of field in acres,acres,metadata
+cire_smooth_stage1,float64,Vegetation index value for CIRE at stage 1,index value,spectral
+cire_smooth_stage2,float64,Vegetation index value for CIRE at stage 2,index value,spectral
+cire_smooth_stage3,float64,Vegetation index value for CIRE at stage 3,index value,spectral
+cire_smooth_stage4,float64,Vegetation index value for CIRE at stage 4,index value,spectral
+cire_smooth_stage5,float64,Vegetation index value for CIRE at stage 5,index value,spectral
+cire_smooth_stage6,float64,Vegetation index value for CIRE at stage 6,index value,spectral
+cire_smooth_stage7,float64,Vegetation index value for CIRE at stage 7,index value,spectral
+evi_smooth_stage1,float64,Vegetation index value for EVI at stage 1,index value,spectral
+evi_smooth_stage2,float64,Vegetation index value for EVI at stage 2,index value,spectral
+evi_smooth_stage3,float64,Vegetation index value for EVI at stage 3,index value,spectral
+evi_smooth_stage4,float64,Vegetation index value for EVI at stage 4,index value,spectral
+evi_smooth_stage5,float64,Vegetation index value for EVI at stage 5,index value,spectral
+evi_smooth_stage6,float64,Vegetation index value for EVI at stage 6,index value,spectral
+evi_smooth_stage7,float64,Vegetation index value for EVI at stage 7,index value,spectral
+msavi2_smooth_stage1,float64,Vegetation index value for MSAVI2 at stage 1,index value,spectral
+msavi2_smooth_stage2,float64,Vegetation index value for MSAVI2 at stage 2,index value,spectral
+msavi2_smooth_stage3,float64,Vegetation index value for MSAVI2 at stage 3,index value,spectral
+msavi2_smooth_stage4,float64,Vegetation index value for MSAVI2 at stage 4,index value,spectral
+msavi2_smooth_stage5,float64,Vegetation index value for MSAVI2 at stage 5,index value,spectral
+msavi2_smooth_stage6,float64,Vegetation index value for MSAVI2 at stage 6,index value,spectral
+msavi2_smooth_stage7,float64,Vegetation index value for MSAVI2 at stage 7,index value,spectral
+ndre_smooth_stage1,float64,Vegetation index value for NDRE at stage 1,index value,spectral
+ndre_smooth_stage2,float64,Vegetation index value for NDRE at stage 2,index value,spectral
+ndre_smooth_stage3,float64,Vegetation index value for NDRE at stage 3,index value,spectral
+ndre_smooth_stage4,float64,Vegetation index value for NDRE at stage 4,index value,spectral
+ndre_smooth_stage5,float64,Vegetation index value for NDRE at stage 5,index value,spectral
+ndre_smooth_stage6,float64,Vegetation index value for NDRE at stage 6,index value,spectral
+ndre_smooth_stage7,float64,Vegetation index value for NDRE at stage 7,index value,spectral
+ndvi_smooth_stage1,float64,Vegetation index value for NDVI at stage 1,index value,spectral
+ndvi_smooth_stage2,float64,Vegetation index value for NDVI at stage 2,index value,spectral
+ndvi_smooth_stage3,float64,Vegetation index value for NDVI at stage 3,index value,spectral
+ndvi_smooth_stage4,float64,Vegetation index value for NDVI at stage 4,index value,spectral
+ndvi_smooth_stage5,float64,Vegetation index value for NDVI at stage 5,index value,spectral
+ndvi_smooth_stage6,float64,Vegetation index value for NDVI at stage 6,index value,spectral
+ndvi_smooth_stage7,float64,Vegetation index value for NDVI at stage 7,index value,spectral
+ndwi_smooth_stage1,float64,Vegetation index value for NDWI at stage 1,index value,spectral
+ndwi_smooth_stage2,float64,Vegetation index value for NDWI at stage 2,index value,spectral
+ndwi_smooth_stage3,float64,Vegetation index value for NDWI at stage 3,index value,spectral
+ndwi_smooth_stage4,float64,Vegetation index value for NDWI at stage 4,index value,spectral
+ndwi_smooth_stage5,float64,Vegetation index value for NDWI at stage 5,index value,spectral
+ndwi_smooth_stage6,float64,Vegetation index value for NDWI at stage 6,index value,spectral
+ndwi_smooth_stage7,float64,Vegetation index value for NDWI at stage 7,index value,spectral
+tmax_mean_c,float64,Temperature feature,°C,weather
+tmin_mean_c,float64,Temperature feature,°C,weather
+tmean_mean_c,float64,Temperature feature,°C,weather
+dewpt_mean_c,float64,Dewpoint temperature,°C,weather
+radiation_mean_w_m2,float64,Solar radiation,W/m²,weather
+pressure_mean_hpa,float64,General feature,-,other
+wind_speed_mean_m_s,float64,Wind speed,m/s,weather
+cloud_index_mean,float64,Cloud cover index,index,weather
+gdd_sum_cdeg,float64,Growing Degree Days (temperature-based),C-degree,weather
+vpd_mean_kpa,float64,Vapor pressure deficit,kPa,weather
+yield_per_acre,float64,Target variable: cotton yield in maund per acre,maund/acre,target
